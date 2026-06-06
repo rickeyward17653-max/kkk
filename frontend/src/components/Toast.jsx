@@ -1,0 +1,1 @@
+export function Toast({ message, type='ok' }) { if(!message) return null; return <div className={`fixed bottom-5 right-5 z-50 rounded-xl px-4 py-3 shadow-xl ${type==='error'?'bg-red-600':'bg-slate-900'} text-white`}>{message}</div> }

@@ -1,0 +1,24 @@
+[Unit]
+Description=Mini cPanel PRO MAX
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/mini-cpanel/backend
+Environment=NODE_ENV=production
+Environment=APP_DIR=/opt/mini-cpanel
+Environment=HOST=0.0.0.0
+Environment=PORT=3000
+EnvironmentFile=-/opt/mini-cpanel/data/env
+ExecStart=/usr/bin/node /opt/mini-cpanel/backend/src/server.js
+Restart=always
+RestartSec=5
+User=root
+Group=root
+StandardOutput=journal
+StandardError=journal
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

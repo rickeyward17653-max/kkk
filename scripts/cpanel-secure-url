@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+APP=${APP:-/opt/mini-cpanel}
+[ "${EUID:-$(id -u)}" -eq 0 ] || { echo "Run as root"; exit 1; }
+NEW="/p-$(openssl rand -hex 16)/"
+echo "$NEW" > "$APP/secure-path.txt"
+chmod 600 "$APP/secure-path.txt"
+systemctl restart mini-cpanel
+IP=$(curl -fsS https://ifconfig.me 2>/dev/null || hostname -I | awk '{print $1}')
+PORT=$(grep '^PORT=' "$APP/data/env" 2>/dev/null | cut -d= -f2 || echo 3000)
+echo "New Mini cPanel URL: http://$IP:$PORT$NEW"

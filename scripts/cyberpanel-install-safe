@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+APP="/opt/mini-cpanel"
+LOG="$APP/data/logs/cyberpanel-install.log"
+PASS_FILE="$APP/data/cyberpanel-admin-pass.txt"
+mkdir -p "$APP/data/logs"
+
+if [[ $EUID -ne 0 ]]; then exec sudo bash "$0" "$@"; fi
+
+if ss -tulnp | grep -q ':8090\b'; then
+  echo "CyberPanel/OpenLiteSpeed already appears to be listening on 8090" | tee -a "$LOG"
+  exit 0
+fi
+
+apt-get update -y
+apt-get install -y curl wget expect openssl
+CYBER_PASS="$(openssl rand -base64 32 | tr -dc 'A-Za-z0-9@#%+=' | head -c 18)"
+echo "$CYBER_PASS" > "$PASS_FILE"
+chmod 600 "$PASS_FILE"
+
+cat >/tmp/cyberpanel-install.exp <<EXP
+#!/usr/bin/expect -f
+set timeout -1
+log_user 1
+spawn bash -c "sh <(curl -fsSL https://cyberpanel.net/install.sh || wget -O - https://cyberpanel.net/install.sh)"
+expect {
+  -re ".*Press Enter.*" { send "\r"; exp_continue }
+  -re ".*Please enter the number.*" { send "1\r"; exp_continue }
+  -re ".*Install CyberPanel.*" { send "1\r"; exp_continue }
+  -re ".*OpenLiteSpeed.*" { send "1\r"; exp_continue }
+  -re ".*Full service.*" { send "Y\r"; exp_continue }
+  -re ".*Remote MySQL.*" { send "N\r"; exp_continue }
+  -re ".*MySQL.*version.*" { send "\r"; exp_continue }
+  -re ".*Choose.*password.*" { send "s\r"; exp_continue }
+  -re ".*Enter password.*" { send "$CYBER_PASS\r"; exp_continue }
+  -re ".*Confirm password.*" { send "$CYBER_PASS\r"; exp_continue }
+  -re ".*Memcached.*" { send "Y\r"; exp_continue }
+  -re ".*Redis.*" { send "Y\r"; exp_continue }
+  -re ".*WatchDog.*" { send "Y\r"; exp_continue }
+  -re ".*reboot.*" { send "N\r"; exp_continue }
+  eof
+}
+EXP
+chmod +x /tmp/cyberpanel-install.exp
+/tmp/cyberpanel-install.exp >> "$LOG" 2>&1 || {
+  echo "CyberPanel installer failed. Mini cPanel is not affected. Check $LOG" | tee -a "$LOG"
+  exit 0
+}
+
+systemctl restart lscpd 2>/dev/null || true
+systemctl restart lsws 2>/dev/null || true
+ufw allow 8090/tcp || true
+
+echo "CyberPanel password saved temporarily at $PASS_FILE" | tee -a "$LOG"
+exit 0

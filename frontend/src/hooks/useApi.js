@@ -1,0 +1,2 @@
+import { useEffect, useState } from 'react';
+export function useApi(fn, deps=[]) { const [data,setData]=useState(null), [error,setError]=useState(''), [loading,setLoading]=useState(true); const load=()=>{setLoading(true); setError(''); return fn().then(setData).catch(e=>setError(e.message)).finally(()=>setLoading(false));}; useEffect(()=>{load()}, deps); return {data,error,loading,reload:load,setData}; }

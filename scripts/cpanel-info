@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+APP=${APP:-/opt/mini-cpanel}
+IP=$(curl -fsS https://ifconfig.me 2>/dev/null || hostname -I | awk '{print $1}')
+SP=$(cat "$APP/secure-path.txt" 2>/dev/null || echo '')
+PORT=$(grep '^PORT=' "$APP/data/env" 2>/dev/null | cut -d= -f2 || echo 3000)
+CYBER_PORT=$(grep '^CYBERPANEL_PORT=' "$APP/data/env" 2>/dev/null | cut -d= -f2 || echo 8090)
+echo "Mini cPanel PRO MAX"
+echo "Version: $(cat "$APP/VERSION" 2>/dev/null || echo dev)"
+echo "Mini cPanel URL: http://$IP:$PORT$SP"
+echo "CyberPanel URL: https://$IP:$CYBER_PORT"
+echo "Sites: $(node -e "try{console.log(JSON.parse(require('fs').readFileSync('$APP/data/sites.json','utf8')).length)}catch(e){console.log(0)}" 2>/dev/null || echo 0)"
+echo "Service: $(systemctl is-active mini-cpanel 2>/dev/null || true)"
+echo "Docker: $(docker --version 2>/dev/null || echo missing)"
+echo "Disk: $(df -h / | awk 'NR==2{print $5" used of "$2}')"
+[ -f "$APP/data/login-info.txt" ] && echo "Login file: $APP/data/login-info.txt"

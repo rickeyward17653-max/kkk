@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+trap 'echo "[ERROR] line=$LINENO command=$BASH_COMMAND" >&2; journalctl -u mini-cpanel -n 120 --no-pager 2>/dev/null || true; exit 1' ERR
+
+APP="/opt/mini-cpanel"
+REPO_URL="${REPO_URL:-https://github.com/rickeyward17653-max/momnz.git}"
+PORT="${PORT:-3000}"
+TS="$(date +%Y%m%d-%H%M%S)"
+REL="$APP/releases/update-$TS"
+
+if [[ $EUID -ne 0 ]]; then
+  exec sudo REPO_URL="$REPO_URL" PORT="$PORT" bash "$0" "$@"
+fi
+
+export DEBIAN_FRONTEND=noninteractive
+mkdir -p "$APP/releases" "$APP/data" "$APP/sites" "$APP/backups" "$APP/data/logs"
+
+echo "==> Clone new release: $REPO_URL"
+git clone --depth 1 "$REPO_URL" "$REL"
+
+echo "==> Backup current code before update"
+mkdir -p "$APP/backups"
+tar -czf "$APP/backups/pre-update-$TS.tar.gz" -C "$APP" backend frontend scripts systemd data 2>/dev/null || true
+
+echo "==> Sync backend/frontend/scripts/systemd, keep data/sites/backups"
+for d in backend frontend scripts systemd; do
+  if [[ -d "$REL/$d" ]]; then
+    mkdir -p "$APP/$d"
+    rsync -a --delete "$REL/$d/" "$APP/$d/"
+  fi
+done
+
+if [[ -f "$REL/docker-compose.yml" ]]; then cp "$REL/docker-compose.yml" "$APP/docker-compose.yml"; fi
+if [[ -f "$REL/README.md" ]]; then cp "$REL/README.md" "$APP/README.md"; fi
+
+if [[ -f "$APP/backend/package.json" ]]; then
+  echo "==> Install backend dependencies"
+  cd "$APP/backend"
+  rm -rf node_modules package-lock.json
+  npm install --omit=dev
+fi
+
+if [[ -f "$APP/frontend/package.json" ]]; then
+  echo "==> Build frontend"
+  cd "$APP/frontend"
+  rm -rf node_modules package-lock.json dist
+  npm install
+  npm run build
+  mkdir -p "$APP/backend/public"
+  rsync -a --delete "$APP/frontend/dist/" "$APP/backend/public/"
+fi
+
+echo "==> Install helper scripts"
+for s in cpanel-update cpanel-backup cpanel-status cpanel-clean cyberpanel-install-safe; do
+  if [[ -f "$APP/scripts/$s" ]]; then
+    chmod +x "$APP/scripts/$s"
+    ln -sf "$APP/scripts/$s" "/usr/local/bin/$s"
+  fi
+done
+
+if [[ -f "$APP/systemd/mini-cpanel.service" ]]; then
+  cp "$APP/systemd/mini-cpanel.service" /etc/systemd/system/mini-cpanel.service
+fi
+
+systemctl daemon-reload
+systemctl enable mini-cpanel
+systemctl restart mini-cpanel
+sleep 3
+curl -fsS "http://127.0.0.1:$PORT/health" >/dev/null
+curl -fsS "http://127.0.0.1/health" >/dev/null || true
+
+echo "✅ Update UI/API xong. Mở lại: http://$(curl -fsS4 https://ifconfig.me 2>/dev/null || hostname -I | awk '{print $1}')"

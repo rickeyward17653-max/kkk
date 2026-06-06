@@ -1,0 +1,17 @@
+services:
+  mini-cpanel:
+    build: ./backend
+    container_name: mini-cpanel
+    restart: unless-stopped
+    environment:
+      APP_DIR: /opt/mini-cpanel
+      HOST: 0.0.0.0
+      PORT: 3000
+      NODE_ENV: production
+    ports:
+      - "3000:3000"
+    volumes:
+      - /opt/mini-cpanel/data:/opt/mini-cpanel/data
+      - /opt/mini-cpanel/sites:/opt/mini-cpanel/sites
+      - /opt/mini-cpanel/backups:/opt/mini-cpanel/backups
+      - /var/run/docker.sock:/var/run/docker.sock

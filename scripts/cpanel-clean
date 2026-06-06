@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+APP="/opt/mini-cpanel"
+echo "This cleans Docker unused images/containers and old release folders. It does NOT delete data/sites/backups."
+docker system prune -f || true
+find "$APP/releases" -mindepth 1 -maxdepth 1 -type d -mtime +14 -print -exec rm -rf {} \; || true
+echo "Clean OK"

@@ -1,0 +1,10 @@
+import express from 'express';
+import { listUsers, createUser, updateUser, deleteUser } from '../services/userService.js';
+import { requireRole } from '../middleware/auth.js';
+const router = express.Router();
+router.use(requireRole('admin'));
+router.get('/', (req,res)=>res.json(listUsers()));
+router.post('/', async (req,res,next)=>{ try { res.json(await createUser(req.body)); } catch(e){ next(e); } });
+router.patch('/:id', async (req,res,next)=>{ try { res.json(await updateUser(req.params.id, req.body)); } catch(e){ next(e); } });
+router.delete('/:id', (req,res,next)=>{ try { res.json(deleteUser(req.params.id)); } catch(e){ next(e); } });
+export default router;

@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+APP=${APP:-/opt/mini-cpanel}
+TARGET=${1:-latest}
+[ "${EUID:-$(id -u)}" -eq 0 ] || { echo "Run as root"; exit 1; }
+if [ "$TARGET" = "latest" ]; then TARGET=$(ls -t "$APP"/backups/*.tar.gz 2>/dev/null | head -1); fi
+[ -f "$TARGET" ] || { echo "Backup not found: $TARGET"; exit 1; }
+systemctl stop mini-cpanel || true
+cd "$APP"
+tar -xzf "$TARGET"
+systemctl daemon-reload
+systemctl restart mini-cpanel
+curl -fsS "http://127.0.0.1:${PORT:-3000}/health" >/dev/null || { journalctl -u mini-cpanel -n 120 --no-pager; exit 1; }
+echo "Rollback OK: $TARGET"

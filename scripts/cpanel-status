@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set +e
+APP="/opt/mini-cpanel"
+echo "=== Mini cPanel Service ==="
+systemctl status mini-cpanel --no-pager
+printf '\n=== Health ===\n'
+curl -fsS http://127.0.0.1:3000/health; echo
+curl -fsS http://127.0.0.1/health; echo
+printf '\n=== Ports ===\n'
+ss -tulnp | grep -E ':(80|443|3000|8090)\b' || true
+printf '\n=== CyberPanel ===\n'
+systemctl is-active lscpd 2>/dev/null || systemctl is-active cyberpanel 2>/dev/null || true
+printf '\n=== Recent logs ===\n'
+journalctl -u mini-cpanel -n 100 --no-pager
+printf '\n=== Login env path ===\n'
+ls -l "$APP/data/env" 2>/dev/null || true

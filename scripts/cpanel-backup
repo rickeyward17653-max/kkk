@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+APP="/opt/mini-cpanel"
+STAMP="$(date +%Y%m%d-%H%M%S)"
+OUT="$APP/backups/mini-cpanel-$STAMP.tar.gz"
+mkdir -p "$APP/backups"
+tar -czf "$OUT" \
+  -C "$APP" data sites backups backend frontend scripts systemd docker-compose.yml \
+  -C / etc/nginx/sites-available/mini-cpanel etc/nginx/sites-enabled/mini-cpanel 2>/dev/null || \
+  tar -czf "$OUT" -C "$APP" data sites backups backend frontend scripts systemd docker-compose.yml
+chmod 600 "$OUT"
+echo "$OUT"
+echo "WARNING: backup may contain login-info.txt/env credentials. Store securely."

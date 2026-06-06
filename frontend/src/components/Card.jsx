@@ -1,0 +1,1 @@
+export function Card({title,value,children}){return <div className="card p-5"><p className="text-sm text-slate-500">{title}</p>{value!==undefined&&<h3 className="mt-2 text-3xl font-bold">{value}</h3>}<div>{children}</div></div>}
